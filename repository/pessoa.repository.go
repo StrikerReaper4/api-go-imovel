@@ -2,6 +2,7 @@ package repository
 
 import (
 	"apiGo/config"
+	"database/sql"
 	"apiGo/model"
 	"log"
 	"time"
@@ -102,51 +103,68 @@ func ConsumePasswordReset(tokenHash string) (int, error) {
 	return pessoaId, err
 }
 
-// ── Administradores ──────────────────────────────────────────────────────────
+// ── Equipe do painel (admin geral + corretores) ──────────────────────────────
 
-// ListAdmins devolve os admins sem a senha.
-func ListAdmins() ([]model.Pessoa, error) {
+// MembroEquipe é uma conta do painel, sem a senha, com quantos imóveis tem.
+type MembroEquipe struct {
+	Id      int    `json:"id"`
+	Nome    string `json:"nome"`
+	Email   string `json:"email"`
+	Papel   string `json:"papel"`
+	Imoveis int    `json:"imoveis"`
+}
+
+// ListEquipe devolve admins e corretores, admins primeiro.
+func ListEquipe() ([]MembroEquipe, error) {
 	rows, err := config.DB.Query(`
-		SELECT id, nome, email, role
-		FROM pessoas
-		WHERE LOWER(TRIM(role)) = 'admin'
-		ORDER BY id
+		SELECT p.id, p.nome, p.email, LOWER(TRIM(p.role)),
+		       (SELECT COUNT(*) FROM imoveis i WHERE i.id_pessoa = p.id)
+		FROM pessoas p
+		WHERE LOWER(TRIM(p.role)) IN ('admin', 'corretor')
+		ORDER BY (LOWER(TRIM(p.role)) <> 'admin'), p.nome
 	`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	admins := []model.Pessoa{}
+	equipe := []MembroEquipe{}
 	for rows.Next() {
-		var p model.Pessoa
-		if err := rows.Scan(&p.Id, &p.Nome, &p.Email, &p.Role); err != nil {
+		var m MembroEquipe
+		if err := rows.Scan(&m.Id, &m.Nome, &m.Email, &m.Papel, &m.Imoveis); err != nil {
 			return nil, err
 		}
-		admins = append(admins, p)
+		equipe = append(equipe, m)
 	}
-	return admins, rows.Err()
+	return equipe, rows.Err()
 }
 
-// DeleteAdminTransferindo apaga o admin `alvo` e, antes, passa os imóveis dele
-// para `novoDono`. Sem isso o ON DELETE CASCADE de imoveis.id_pessoa apagaria
-// todos os imóveis cadastrados por ele. Tudo numa transação: ou faz as duas
-// coisas, ou nenhuma.
-func DeleteAdminTransferindo(alvo, novoDono int) (int64, error) {
+// DeleteMembro apaga a conta `alvo` do painel. Antes, os imóveis dela:
+//   - apagarImoveis = false → passam para `novoDono` (quem está excluindo);
+//   - apagarImoveis = true  → são apagados junto.
+//
+// Tudo numa transação: ou faz tudo, ou nada. Devolve quantos imóveis foram
+// transferidos ou apagados.
+func DeleteMembro(alvo, novoDono int, apagarImoveis bool) (int64, error) {
 	tx, err := config.DB.Begin()
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
 
-	res, err := tx.Exec(`UPDATE imoveis SET id_pessoa = $1 WHERE id_pessoa = $2`, novoDono, alvo)
+	var res sql.Result
+	if apagarImoveis {
+		res, err = tx.Exec(`DELETE FROM imoveis WHERE id_pessoa = $1`, alvo)
+	} else {
+		res, err = tx.Exec(`UPDATE imoveis SET id_pessoa = $1 WHERE id_pessoa = $2`, novoDono, alvo)
+	}
 	if err != nil {
 		return 0, err
 	}
-	movidos, _ := res.RowsAffected()
+	afetados, _ := res.RowsAffected()
 
-	if _, err := tx.Exec(`DELETE FROM pessoas WHERE id = $1 AND LOWER(TRIM(role)) = 'admin'`, alvo); err != nil {
+	if _, err := tx.Exec(`DELETE FROM pessoas WHERE id = $1 AND LOWER(TRIM(role)) IN ('admin', 'corretor')`, alvo); err != nil {
 		return 0, err
 	}
-	return movidos, tx.Commit()
+	return afetados, tx.Commit()
 }

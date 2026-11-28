@@ -37,7 +37,7 @@ var (
 )
 
 func IsUserError(err error) bool {
-	for _, e := range []error{ErrSenhaCurta, ErrSenhaAtual, ErrEmailInvalido, ErrEmailEmUso, ErrNomeVazio, ErrTokenInvalido, ErrExcluirASiMesmo, ErrUltimoAdmin, ErrAdminInexistente} {
+	for _, e := range []error{ErrSenhaCurta, ErrSenhaAtual, ErrEmailInvalido, ErrEmailEmUso, ErrNomeVazio, ErrTokenInvalido, ErrExcluirASiMesmo, ErrUltimoAdmin, ErrAdminInexistente, ErrPapelInvalido, ErrImovelInexistente, ErrImovelDeOutro} {
 		if errors.Is(err, e) {
 			return true
 		}
@@ -58,8 +58,12 @@ func hashToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// CreateAdminService cria um novo admin (só pode ser chamado por um admin logado).
-func CreateAdminService(p model.Pessoa) (model.Pessoa, error) {
+// CreateMembroService cria uma conta do painel — admin geral ou corretor (só o
+// admin geral logado pode chamar).
+func CreateMembroService(p model.Pessoa, papel string) (model.Pessoa, error) {
+	if papel != PapelAdmin && papel != PapelCorretor {
+		return model.Pessoa{}, ErrPapelInvalido
+	}
 	p.Nome = strings.TrimSpace(p.Nome)
 	p.Email = strings.ToLower(strings.TrimSpace(p.Email))
 	if p.Nome == "" {
@@ -77,7 +81,7 @@ func CreateAdminService(p model.Pessoa) (model.Pessoa, error) {
 		return model.Pessoa{}, err
 	}
 	p.Senha = hash
-	p.Role = "admin"
+	p.Role = papel
 
 	id, err := repository.InsertRepository(p)
 	if err != nil {
@@ -115,7 +119,8 @@ func ForgotPasswordService(email string) error {
 		}
 		return err
 	}
-	if !strings.EqualFold(strings.TrimSpace(p.Role), "admin") {
+	// Só contas do painel (admin geral e corretores) recuperam senha.
+	if papel := strings.ToLower(strings.TrimSpace(p.Role)); papel != PapelAdmin && papel != PapelCorretor {
 		return nil
 	}
 

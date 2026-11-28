@@ -52,6 +52,11 @@ func buildImovelWhere(filter model.Filtro) (string, []interface{}, int) {
                 args = append(args, filter.Id)
                 paramIndex++
         }
+        if filter.IdPessoa != 0 {
+                query += fmt.Sprintf(" AND id_pessoa = $%d", paramIndex)
+                args = append(args, filter.IdPessoa)
+                paramIndex++
+        }
         if filter.Pais != "" {
                 query += fmt.Sprintf(" AND pais = $%d", paramIndex)
                 args = append(args, filter.Pais)
@@ -366,4 +371,11 @@ func UpdateImovelRepository(imovel model.AtualizarImovel) (int, error) {
 // extensão unaccent para não depender de nada instalado no banco.
 func semAcento(expr string) string {
         return fmt.Sprintf("translate(lower(%s), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')", expr)
+}
+
+// DonoImovel devolve o id de quem cadastrou o imóvel (sql.ErrNoRows se não existe).
+func DonoImovel(id int) (int, error) {
+	var dono int
+	err := config.DB.QueryRow(`SELECT id_pessoa FROM imoveis WHERE id = $1`, id).Scan(&dono)
+	return dono, err
 }

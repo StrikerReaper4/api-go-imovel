@@ -1,10 +1,12 @@
 package controller
 
 import (
+	"apiGo/middlewares"
 	"apiGo/model"
 	"apiGo/service"
 	"apiGo/utils"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 )
@@ -47,7 +49,9 @@ func CreateImovel(w http.ResponseWriter, r *http.Request) {
 		Descricao:  r.FormValue("descricao"),
 		Imagem:     imagens,
 		ImagemType: tipos,
-		IdPessoa:   parseInt(r.FormValue("id_pessoa")),
+		// O dono do imóvel é sempre quem está logado — ninguém cadastra
+		// imóvel no nome de outro corretor.
+		IdPessoa: func() int { id, _ := middlewares.Quem(r); return id }(),
 	}
 
 	imovel, err = service.CreateImovelService(imovel)
@@ -72,6 +76,9 @@ func UpdateImovel(w http.ResponseWriter, r *http.Request) {
 	id := parseInt(r.FormValue("id"))
 	if id == 0 {
 		http.Error(w, "ID do imóvel é obrigatório", http.StatusBadRequest)
+		return
+	}
+	if !podeMexer(w, r, id) {
 		return
 	}
 
@@ -158,6 +165,9 @@ func DeleteImovel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if !podeMexer(w, r, id.Id) {
+		return
+	}
 
 	rowsAffected, err := service.DeleteImovelService(id)
 	if err != nil {
@@ -176,4 +186,22 @@ func parseInt(s string) int {
 
 func parseBool(s string) bool {
 	return s == "true" || s == "1" || s == "on"
+}
+
+// podeMexer barra o corretor que tenta editar/excluir imóvel de outro.
+// O admin geral passa sempre. Responde o erro e devolve false quando barra.
+func podeMexer(w http.ResponseWriter, r *http.Request, imovelId int) bool {
+	userId, papel := middlewares.Quem(r)
+	err := service.PodeMexerNoImovel(userId, papel, imovelId)
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, service.ErrImovelDeOutro):
+		writeJSON(w, http.StatusForbidden, map[string]string{"erro": err.Error()})
+	case errors.Is(err, service.ErrImovelInexistente):
+		writeJSON(w, http.StatusNotFound, map[string]string{"erro": err.Error()})
+	default:
+		writeServiceError(w, err)
+	}
+	return false
 }

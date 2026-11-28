@@ -44,6 +44,7 @@ type TokenResponse struct {
 
 type Filtro struct {
 	Id        int    `json:"id_imovel"`
+	IdPessoa  int    `json:"id_pessoa"` // painel do corretor: só os imóveis dele
 	Pais      string `json:"pais"`
 	Situacao  string `json:"situacao"`
 	Tipo      string `json:"tipo"`

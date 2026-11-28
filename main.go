@@ -59,14 +59,14 @@ func main() {
 	http.HandleFunc("/", controller.Handler)
 	http.HandleFunc("/criar/usuario", controller.Create)
 	http.HandleFunc("/login/usuario", controller.Login)
-	http.HandleFunc("/criar/imovel", middlewares.AuthMiddleware(controller.CreateImovel))
+	http.HandleFunc("/criar/imovel", middlewares.AuthPainel(controller.CreateImovel))
 	http.HandleFunc("/filtrar/imoveis", controller.FilterImovel)
-	http.HandleFunc("/deletar/imovel", middlewares.AuthMiddleware(controller.DeleteImovel))
-	http.HandleFunc("/atualizar/imovel", middlewares.AuthMiddleware(controller.UpdateImovel))
+	http.HandleFunc("/deletar/imovel", middlewares.AuthPainel(controller.DeleteImovel))
+	http.HandleFunc("/atualizar/imovel", middlewares.AuthPainel(controller.UpdateImovel))
 
 	// Conta do admin
 	http.HandleFunc("/admin/criar", middlewares.AuthMiddleware(controller.CreateAdmin))
-	http.HandleFunc("/admin/alterar-senha", middlewares.AuthMiddleware(controller.ChangePassword))
+	http.HandleFunc("/admin/alterar-senha", middlewares.AuthPainel(controller.ChangePassword))
 	http.HandleFunc("/admin/listar", middlewares.AuthMiddleware(controller.ListAdmins))
 	http.HandleFunc("/admin/excluir", middlewares.AuthMiddleware(controller.DeleteAdmin))
 	http.HandleFunc("/senha/esqueci", controller.ForgotPassword)

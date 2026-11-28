@@ -35,17 +35,25 @@ func onlyPost(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// POST /admin/criar  (admin logado) — { nome, email, senha }
+// POST /admin/criar  (admin geral) — { nome, email, senha, papel }
+// papel: "corretor" (padrão) ou "admin" (outro admin geral).
 func CreateAdmin(w http.ResponseWriter, r *http.Request) {
 	if !onlyPost(w, r) {
 		return
 	}
-	var p model.Pessoa
-	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+	var body struct {
+		model.Pessoa
+		Papel string `json:"papel"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"erro": "dados inválidos"})
 		return
 	}
-	created, err := service.CreateAdminService(p)
+	papel := middlewares.NormalizarPapel(body.Papel)
+	if papel == "" {
+		papel = service.PapelCorretor
+	}
+	created, err := service.CreateMembroService(body.Pessoa, papel)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -118,37 +126,50 @@ func ResetPassword(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"mensagem": "senha redefinida"})
 }
 
-// POST /admin/listar  (admin logado) — lista os administradores
+// POST /admin/listar  (admin geral) — lista a equipe: admins e corretores
 func ListAdmins(w http.ResponseWriter, r *http.Request) {
 	if !onlyPost(w, r) {
 		return
 	}
-	admins, err := service.ListAdminsService()
+	equipe, err := service.ListEquipeService()
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	userId, _ := r.Context().Value(middlewares.UserIdKey).(int)
-	writeJSON(w, http.StatusOK, map[string]any{"admins": admins, "eu": userId})
+	userId, _ := middlewares.Quem(r)
+	writeJSON(w, http.StatusOK, map[string]any{"equipe": equipe, "eu": userId})
 }
 
-// POST /admin/excluir  (admin logado) — { id }
+// POST /admin/excluir  (admin geral) — { id, imoveis: "ficar" | "excluir" }
+// "ficar" (padrão): os imóveis da conta passam para quem está excluindo.
+// "excluir": os imóveis da conta são apagados junto.
 func DeleteAdmin(w http.ResponseWriter, r *http.Request) {
 	if !onlyPost(w, r) {
 		return
 	}
 	var body struct {
-		Id int `json:"id"`
+		Id      int    `json:"id"`
+		Imoveis string `json:"imoveis"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Id <= 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"erro": "dados inválidos"})
 		return
 	}
-	userId, _ := r.Context().Value(middlewares.UserIdKey).(int)
-	movidos, err := service.DeleteAdminService(userId, body.Id)
+	if body.Imoveis != "" && body.Imoveis != "ficar" && body.Imoveis != "excluir" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"erro": "escolha 'ficar' ou 'excluir' para os imóveis"})
+		return
+	}
+	apagar := body.Imoveis == "excluir"
+	userId, _ := middlewares.Quem(r)
+	afetados, err := service.DeleteMembroService(userId, body.Id, apagar)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"mensagem": "administrador excluído", "imoveis_transferidos": movidos})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"mensagem":         "conta excluída",
+		"imoveis":          body.Imoveis,
+		"imoveis_afetados": afetados,
+		"imoveis_apagados": apagar,
+	})
 }
