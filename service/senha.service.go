@@ -23,7 +23,7 @@ import (
 const (
 	senhaMinima    = 8
 	validadeReset  = 30 * time.Minute
-	frontendPadrao = "https://bretasimoveis.cloud"
+	frontendPadrao = "https://imoveisbretas.cloud"
 )
 
 // Erros "de usuário" — o controller devolve a mensagem como 400.

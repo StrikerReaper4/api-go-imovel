@@ -75,8 +75,8 @@ func main() {
 	c := cors.New(cors.Options{
 		AllowedOrigins: []string{
 			"http://localhost:5173",
-			"https://bretasimoveis.cloud",
-			"https://www.bretasimoveis.cloud",
+			"https://imoveisbretas.cloud",
+			"https://www.imoveisbretas.cloud",
 		},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Content-Type", "Authorization"},
