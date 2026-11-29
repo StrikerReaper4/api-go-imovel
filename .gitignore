@@ -1,0 +1,3 @@
+# Senhas de produção — nunca no Git.
+deploy/.env
+deploy/postgres.env

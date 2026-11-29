@@ -1,0 +1,27 @@
+# API do site de imóveis em produção.
+# Usa o PostgreSQL compartilhado (rede "empresa", host "postgres").
+# Senhas em deploy/.env (fora do Git) — modelo em .env.example.
+
+name: imobiliaria
+
+services:
+  api:
+    build: ..
+    container_name: imobiliaria-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET}
+      FRONTEND_URL: ${FRONTEND_URL}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      PORT: "8080"
+    # Só o Nginx do próprio servidor (127.0.0.1) fala com a API.
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - empresa
+
+networks:
+  empresa:
+    external: true

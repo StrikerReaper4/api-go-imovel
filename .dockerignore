@@ -1,0 +1,8 @@
+.git
+*.exe
+deploy
+db
+importador
+*.ps1
+.env
+.env.*

@@ -1,0 +1,30 @@
+# PostgreSQL ÚNICO da empresa — vai para /empresa/infraestrutura/postgres/compose.yaml
+# Todos os projetos usam este mesmo servidor, cada um com seu banco e usuário.
+# Economiza memória: um Postgres por projeto não caberia bem no KVM 1.
+
+name: infraestrutura
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: unless-stopped
+    env_file: postgres.env          # POSTGRES_PASSWORD do superusuário
+    # SEM "ports": o banco só é acessível pela rede interna "empresa".
+    # O Docker passa por cima do firewall quando publica porta — por isso não publicamos.
+    volumes:
+      - dados-postgres:/var/lib/postgresql/data
+    networks:
+      - empresa
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  dados-postgres:
+
+networks:
+  empresa:
+    name: empresa                   # os projetos se ligam nesta rede
