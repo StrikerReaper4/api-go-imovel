@@ -54,7 +54,9 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '$DB_NAME') \gexec
 SQL
 
 passo "Nginx do domínio ($INFRA/nginx)"
-cp "$DEPLOY/nginx-imoveisbretas.conf" "$INFRA/nginx/imoveisbretas.conf"
+# Só copia na primeira vez: depois o certbot acrescenta o HTTPS neste arquivo,
+# e sobrescrever apagaria o certificado da configuração.
+[ -f "$INFRA/nginx/imoveisbretas.conf" ] || cp "$DEPLOY/nginx-imoveisbretas.conf" "$INFRA/nginx/imoveisbretas.conf"
 ln -sf "$INFRA/nginx/imoveisbretas.conf" /etc/nginx/sites-enabled/imoveisbretas.conf
 mkdir -p "$PROJ/site"
 nginx -t && systemctl reload nginx
